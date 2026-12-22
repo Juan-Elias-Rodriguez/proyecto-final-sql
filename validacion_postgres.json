@@ -1,0 +1,108 @@
+{
+ "motor": "PostgreSQL 16.15",
+ "consultas": {
+  "1A": {
+   "desc": "Ventas 2026 por ciudad y categoría (INNER JOIN de tres tablas)",
+   "filas": 18,
+   "checksum": "b14aa4fbf88cbadc"
+  },
+  "1B": {
+   "desc": "Los 10 clientes con más ventas en 2026",
+   "filas": 10,
+   "checksum": "e685eb7aa257200f"
+  },
+  "2A": {
+   "desc": "Clientes que nunca compraron en 2026",
+   "filas": 1,
+   "checksum": "2981788526e5c7ba"
+  },
+  "2B": {
+   "desc": "Productos sin ventas en 2026",
+   "filas": 10,
+   "checksum": "70685e86ef985e4c"
+  },
+  "2C": {
+   "desc": "Clientes que compraron en 2025 y no volvieron a comprar en 2026 (fuga)",
+   "filas": 1,
+   "checksum": "1242bd78bec2a87b"
+  },
+  "2D": {
+   "desc": "Clientes que compraron en ambos años (retención)",
+   "filas": 1,
+   "checksum": "7093f4f1c741276c"
+  },
+  "3A": {
+   "desc": "Ventas mensuales consolidadas 2025 + 2026 (UNION ALL: acá los duplicados SÍ importan)",
+   "filas": 24,
+   "checksum": "edb8ec96a80bcb0c"
+  },
+  "3B": {
+   "desc": "Clientes activos en alguno de los dos años (UNION: sin repetidos)",
+   "filas": 1,
+   "checksum": "34a64e716cdd03d5"
+  },
+  "3C": {
+   "desc": "Mismo conteo con UNION ALL (cuenta cada orden: muestra por qué UNION ALL no sirve acá)",
+   "filas": 1,
+   "checksum": "b40ac56b83b7bbe7"
+  }
+ },
+ "optimizacion": {
+  "O1": {
+   "antes": {
+    "plan": "Gather Merge  (cost=6089.55..6090.01 rows=4 width=25)\n  Workers Planned: 1\n  ->  Sort  (cost=5089.54..5089.55 rows=4 width=25)\n        Sort Key: o.id_orden\n        ->  Nested Loop  (cost=0.29..5089.50 rows=4 width=25)\n              ->  Parallel Seq Scan on ordenes_2026 o  (cost=0.00..5056.24 rows=4 width=16)\n                    Filter: ((fecha_orden >= '2026-06-01'::date) AND (fecha_orden <= '2026-09-30'::date) AND (id_cliente = 1234))\n              ->  Index Scan using clientes_pkey on clientes c  (cost=0.29..8.30 rows=1 width=17)\n                    Index Cond: (id_cliente = 1234)",
+    "ms_mediana": 18.7,
+    "ms_min": 15.11,
+    "ms_max": 23.85,
+    "rondas": [
+     18.7,
+     23.85,
+     15.11,
+     15.75,
+     19.88
+    ]
+   },
+   "despues": {
+    "plan": "Sort  (cost=36.05..36.07 rows=6 width=25)\n  Sort Key: o.id_orden\n  ->  Nested Loop  (cost=4.79..35.98 rows=6 width=25)\n        ->  Index Scan using clientes_pkey on clientes c  (cost=0.29..8.30 rows=1 width=17)\n              Index Cond: (id_cliente = 1234)\n        ->  Bitmap Heap Scan on ordenes_2026 o  (cost=4.50..27.61 rows=6 width=16)\n              Recheck Cond: ((id_cliente = 1234) AND (fecha_orden >= '2026-06-01'::date) AND (fecha_orden <= '2026-09-30'::date))\n              ->  Bitmap Index Scan on idx_o26_cliente_fecha  (cost=0.00..4.50 rows=6 width=0)\n                    Index Cond: ((id_cliente = 1234) AND (fecha_orden >= '2026-06-01'::date) AND (fecha_orden <= '2026-09-30'::date))",
+    "ms_mediana": 0.04,
+    "ms_min": 0.02,
+    "ms_max": 0.04,
+    "rondas": [
+     0.04,
+     0.04,
+     0.02,
+     0.02,
+     0.04
+    ]
+   }
+  },
+  "O2": {
+   "antes": {
+    "plan": "Finalize GroupAggregate  (cost=5657.20..5657.73 rows=4 width=26)\n  Group Key: p.categoria\n  ->  Gather Merge  (cost=5657.20..5657.66 rows=4 width=26)\n        Workers Planned: 1\n        ->  Sort  (cost=4657.19..4657.20 rows=4 width=26)\n              Sort Key: p.categoria\n              ->  Partial HashAggregate  (cost=4657.11..4657.15 rows=4 width=26)\n                    Group Key: p.categoria\n                    ->  Hash Join  (cost=6.50..4630.92 rows=3493 width=14)\n                          Hash Cond: (o.id_producto = p.id_producto)\n                          ->  Parallel Seq Scan on ordenes_2026 o  (cost=0.00..4615.06 rows=3493 width=8)\n                                Filter: ((fecha_orden >= '2026-12-01'::date) AND (fecha_orden <= '2026-12-07'::date))\n                          ->  Hash  (cost=4.00..4.00 rows=200 width=14)\n                                ->  Seq Scan on productos p  (cost=0.00..4.00 rows=200 width=14)",
+    "ms_mediana": 21.2,
+    "ms_min": 14.98,
+    "ms_max": 24.89,
+    "rondas": [
+     24.89,
+     23.17,
+     17.53,
+     14.98,
+     21.2
+    ]
+   },
+   "despues": {
+    "plan": "Sort  (cost=2210.07..2210.08 rows=4 width=26)\n  Sort Key: p.categoria\n  ->  HashAggregate  (cost=2209.99..2210.03 rows=4 width=26)\n        Group Key: p.categoria\n        ->  Hash Join  (cost=91.98..2165.31 rows=5957 width=14)\n              Hash Cond: (o.id_producto = p.id_producto)\n              ->  Bitmap Heap Scan on ordenes_2026 o  (cost=85.48..2142.84 rows=5957 width=8)\n                    Recheck Cond: ((fecha_orden >= '2026-12-01'::date) AND (fecha_orden <= '2026-12-07'::date))\n                    ->  Bitmap Index Scan on idx_o26_fecha  (cost=0.00..83.99 rows=5957 width=0)\n                          Index Cond: ((fecha_orden >= '2026-12-01'::date) AND (fecha_orden <= '2026-12-07'::date))\n              ->  Hash  (cost=4.00..4.00 rows=200 width=14)\n                    ->  Seq Scan on productos p  (cost=0.00..4.00 rows=200 width=14)",
+    "ms_mediana": 5.11,
+    "ms_min": 3.02,
+    "ms_max": 6.11,
+    "rondas": [
+     6.11,
+     5.11,
+     3.38,
+     3.02,
+     5.7
+    ]
+   }
+  }
+ }
+}

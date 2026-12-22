@@ -1,0 +1,6 @@
+pandas
+matplotlib
+jupyter
+nbconvert
+ipykernel
+psycopg2-binary  # solo para validar_postgres.py (opcional)
